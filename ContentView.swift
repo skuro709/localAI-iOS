@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var store: ChatStore
@@ -34,6 +35,9 @@ struct ChatView: View {
     @AppStorage("temperature") private var temperature = 0.7
     @AppStorage("maxTokens") private var maxTokens = 512
     @State private var input = ""
+    @State private var attachments: [ChatAttachment] = []
+    @State private var showImporter = false
+    @State private var isLoadingAttachment = false
     @FocusState private var inputFocused: Bool
 
     var body: some View {
@@ -117,38 +121,121 @@ struct ChatView: View {
     }
 
     private var inputBar: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            TextField("メッセージ", text: $input, axis: .vertical)
-                .lineLimit(1...5)
-                .textFieldStyle(.roundedBorder)
-                .focused($inputFocused)
+        VStack(spacing: 8) {
+            if !attachments.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(attachments) { attachment in
+                            HStack(spacing: 6) {
+                                Image(systemName: "paperclip")
+                                Text(attachment.name)
+                                    .lineLimit(1)
+                                Button {
+                                    attachments.removeAll { $0.id == attachment.id }
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                }
+                            }
+                            .font(.caption)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(Color.secondary.opacity(0.16), in: Capsule())
+                        }
+                    }
+                }
+            }
 
-            if store.isGenerating {
+            HStack(alignment: .bottom, spacing: 10) {
                 Button {
-                    store.stop()
+                    showImporter = true
                 } label: {
-                    Image(systemName: "stop.circle.fill")
-                        .font(.system(size: 32))
-                        .foregroundStyle(.red)
+                    if isLoadingAttachment {
+                        ProgressView()
+                    } else {
+                        Image(systemName: "paperclip")
+                            .font(.system(size: 22))
+                    }
                 }
-            } else {
-                Button {
-                    let text = input
-                    input = ""
-                    store.send(
-                        text: text,
-                        systemPrompt: systemPrompt,
-                        temperature: temperature,
-                        maxTokens: maxTokens
-                    )
-                } label: {
-                    Image(systemName: "arrow.up.circle.fill")
-                        .font(.system(size: 32))
+                .disabled(isLoadingAttachment || store.isGenerating)
+                .padding(.bottom, 6)
+
+                TextField("メッセージ", text: $input, axis: .vertical)
+                    .lineLimit(1...5)
+                    .textFieldStyle(.roundedBorder)
+                    .focused($inputFocused)
+
+                if store.isGenerating {
+                    Button {
+                        store.stop()
+                    } label: {
+                        Image(systemName: "stop.circle.fill")
+                            .font(.system(size: 32))
+                            .foregroundStyle(.red)
+                    }
+                } else {
+                    Button {
+                        send()
+                    } label: {
+                        Image(systemName: "arrow.up.circle.fill")
+                            .font(.system(size: 32))
+                    }
+                    .disabled(!canSend)
                 }
-                .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(12)
+        .fileImporter(
+            isPresented: $showImporter,
+            allowedContentTypes: [.item],
+            allowsMultipleSelection: true
+        ) { result in
+            if case .success(let urls) = result {
+                loadAttachments(urls)
+            }
+        }
+    }
+
+    private var canSend: Bool {
+        !isLoadingAttachment &&
+            (!input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty)
+    }
+
+    private func loadAttachments(_ urls: [URL]) {
+        isLoadingAttachment = true
+        Task {
+            for url in urls {
+                do {
+                    attachments.append(try await AttachmentLoader.load(url: url))
+                } catch {
+                    store.errorMessage = "\(url.lastPathComponent): \(error.localizedDescription)"
+                }
+            }
+            isLoadingAttachment = false
+        }
+    }
+
+    private func send() {
+        let displayText = input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? "添付ファイルの内容を読み取ってください。"
+            : input
+        var promptText = displayText
+        for attachment in attachments {
+            promptText += "\n\n[添付ファイル: \(attachment.name)]\n\(attachment.text)"
+            if attachment.truncated {
+                promptText += "\n[以下省略]"
+            }
+        }
+        let names = attachments.map(\.name)
+        input = ""
+        attachments.removeAll()
+        store.send(
+            text: displayText,
+            promptText: promptText,
+            attachmentNames: names,
+            systemPrompt: systemPrompt,
+            temperature: temperature,
+            maxTokens: maxTokens
+        )
     }
 }
 
@@ -166,8 +253,17 @@ struct MessageBubble: View {
                         Text("生成中…")
                     }
                 } else {
-                    Text(message.text)
-                        .textSelection(.enabled)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(message.text)
+                            .textSelection(.enabled)
+                        if let names = message.attachmentNames {
+                            ForEach(names, id: \.self) { name in
+                                Label(name, systemImage: "paperclip")
+                                    .font(.caption)
+                                    .lineLimit(1)
+                            }
+                        }
+                    }
                 }
             }
             .padding(.horizontal, 13)
