@@ -126,10 +126,40 @@ jobs:
           test -d "$APP/Frameworks/llama.framework"
           mkdir -p Payload
           cp -R "$APP" Payload/
-          if [ -d icon ]; then
-            cp icon/AppIcon*.png Payload/LocalAI.app/
+          ICON_DIR="$GITHUB_WORKSPACE/icon"
+          if [ ! -d "$ICON_DIR" ]; then
+            ICON_DIR="icon"
           fi
-          zip -qry LocalAI-unsigned.ipa Payload
+          if [ -d "$ICON_DIR" ]; then
+            cp "$ICON_DIR"/AppIcon*.png Payload/LocalAI.app/
+          fi
+          if [ ! -f Payload/LocalAI.app/AppIcon60x60@2x.png ]; then
+            echo "アイコンがIPAに入っていません。リポジトリ直下のicon/を確認してください"
+            exit 1
+          fi
+          cp "$ICON_DIR/AppIcon1024x1024.png" Payload/LocalAI.app/iTunesArtwork
+          cp "$ICON_DIR/AppIcon1024x1024.png" iTunesArtwork
+          python3 - <<'PYEOF'
+          import plistlib
+          path = "Payload/LocalAI.app/Info.plist"
+          with open(path, "rb") as f:
+              info = plistlib.load(f)
+          files = ["AppIcon60x60", "AppIcon76x76", "AppIcon83.5x83.5", "AppIcon1024x1024"]
+          for key in ["CFBundleIcons", "CFBundleIcons~ipad"]:
+              icons = info.get(key, {})
+              primary = icons.get("CFBundlePrimaryIcon", {})
+              primary["CFBundleIconName"] = "AppIcon"
+              primary["CFBundleIconFiles"] = files
+              icons["CFBundlePrimaryIcon"] = primary
+              info[key] = icons
+          info["CFBundleIconName"] = "AppIcon"
+          info["CFBundleIconFiles"] = files
+          with open(path, "wb") as f:
+              plistlib.dump(info, f)
+          print(info.get("CFBundleIcons"))
+          PYEOF
+          ls Payload/LocalAI.app/AppIcon*.png Payload/LocalAI.app/iTunesArtwork iTunesArtwork
+          zip -qry LocalAI-unsigned.ipa Payload iTunesArtwork
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
