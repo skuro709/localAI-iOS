@@ -10,7 +10,6 @@ struct SettingsView: View {
     @AppStorage("useGPU") private var useGPU = true
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("appLanguage") private var language = "system"
-    @AppStorage("repositoryURL") private var repositoryURL = "https://github.com/skuro709/local-ai"
     @State private var showClearCache = false
     @State private var cacheSizes: [ChatStore.CacheKind: Int64] = [:]
     @State private var pendingCacheKind: ChatStore.CacheKind?
@@ -108,13 +107,14 @@ struct SettingsView: View {
                             Button(s("delete"), role: .destructive) {
                                 pendingCacheKind = kind
                             }
-                            .disabled((cacheSizes[kind] ?? 0) == 0)
+                            .disabled((cacheSizes[kind] ?? 0) == 0 || (kind != .chatHistory && store.downloadingName != nil))
                         }
                     }
                     LabeledContent(s("total"), value: formatBytes(cacheSizes.values.reduce(0, +)))
                     Button(s("clearAllCache"), role: .destructive) {
                         showClearCache = true
                     }
+                    .disabled(store.downloadingName != nil)
                     HStack(alignment: .top) {
                         Text(s("cacheNote"))
                             .font(.caption)
@@ -124,28 +124,22 @@ struct SettingsView: View {
                 }
 
                 Section(s("repository")) {
-                    TextField("https://github.com/owner/repository", text: $repositoryURL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                    if let url = URL(string: repositoryURL), url.scheme == "https" {
-                        Link(destination: url) {
-                            HStack(spacing: 12) {
-                                Image(systemName: "chevron.left.forwardslash.chevron.right")
-                                    .font(.title2)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(s("openRepository")).bold()
-                                    Text(repositoryURL)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .lineLimit(1)
-                                }
-                                Spacer()
-                                Image(systemName: "arrow.up.right")
+                    Link(destination: URL(string: "https://github.com/skuro709/local-ai")!) {
+                        HStack(spacing: 12) {
+                            Image(systemName: "chevron.left.forwardslash.chevron.right")
+                                .font(.title2)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(s("openRepository")).bold()
+                                Text("github.com/skuro709/local-ai")
+                                    .font(.caption)
                                     .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
-                            .padding(.vertical, 6)
+                            Spacer()
+                            Image(systemName: "arrow.up.right")
+                                .foregroundStyle(.secondary)
                         }
+                        .padding(.vertical, 6)
                     }
                 }
 
