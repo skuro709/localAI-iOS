@@ -106,14 +106,24 @@ actor LlamaEngine {
         var prompt = try makePrompt(model: model, messages: history)
         var tokens = tokenize(vocab: vocab, text: prompt)
         let limit = Int(llama_n_ctx(context)) - maxTokens - 16
+        guard limit > 64 else { throw LlamaError.promptTooLong }
 
         while tokens.count > limit {
-            guard let index = history.firstIndex(where: { $0.role != "system" }), history.count > 2 else {
-                throw LlamaError.promptTooLong
-            }
-            history.remove(at: index)
-            if index < history.count, history[index].role == "assistant" {
+            if history.count > 2, let index = history.firstIndex(where: { $0.role != "system" }) {
                 history.remove(at: index)
+                if index < history.count, history[index].role == "assistant" {
+                    history.remove(at: index)
+                }
+            } else if let index = history.indices
+                .filter({ history[$0].role != "system" })
+                .max(by: { history[$0].text.count < history[$1].text.count }),
+                history[index].text.count > 200 {
+                let ratio = Double(limit) / Double(tokens.count)
+                let keep = max(200, Int(Double(history[index].text.count) * ratio * 0.9))
+                guard keep < history[index].text.count else { throw LlamaError.promptTooLong }
+                history[index].text = String(history[index].text.prefix(keep)) + "\n[コンテキスト上限のため以下省略]"
+            } else {
+                throw LlamaError.promptTooLong
             }
             prompt = try makePrompt(model: model, messages: history)
             tokens = tokenize(vocab: vocab, text: prompt)
