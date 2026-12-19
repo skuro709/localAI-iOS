@@ -10,7 +10,7 @@ struct SettingsView: View {
     @AppStorage("useGPU") private var useGPU = true
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("appLanguage") private var language = "system"
-    @AppStorage("repositoryURL") private var repositoryURL = ""
+    @AppStorage("repositoryURL") private var repositoryURL = "https://github.com/skuro709/local-AI/releases"
     @State private var showClearCache = false
     @State private var cacheSize: Int64 = 0
     @State private var iconName = UIApplication.shared.alternateIconName ?? "default"
