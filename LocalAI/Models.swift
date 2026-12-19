@@ -91,5 +91,6 @@ enum Presets {
 }
 
 func formatBytes(_ bytes: Int64) -> String {
-    ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+    if bytes == 0 { return "0 KB" }
+    return ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
 }
