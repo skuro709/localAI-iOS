@@ -1,5 +1,13 @@
 import Foundation
 
+struct ChatSession: Identifiable, Codable {
+    var id = UUID()
+    var title: String
+    var createdAt = Date()
+    var updatedAt = Date()
+    var messages: [ChatMessage] = []
+}
+
 struct ChatMessage: Identifiable, Codable, Equatable {
     var id = UUID()
     var role: String
