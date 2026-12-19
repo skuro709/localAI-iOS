@@ -4,17 +4,21 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var store: ChatStore
+    @AppStorage("appearance") private var appearance = "system"
+    @AppStorage("appLanguage") private var language = "system"
+    private var s: Strings { Strings(language: language) }
 
     var body: some View {
         TabView {
             ChatView()
-                .tabItem { Label("チャット", systemImage: "bubble.left.and.bubble.right") }
+                .tabItem { Label(s("chat"), systemImage: "bubble.left.and.bubble.right") }
             ModelView()
-                .tabItem { Label("モデル", systemImage: "cpu") }
+                .tabItem { Label(s("models"), systemImage: "cpu") }
             SettingsView()
-                .tabItem { Label("設定", systemImage: "gearshape") }
+                .tabItem { Label(s("settings"), systemImage: "gearshape") }
         }
-        .alert("エラー", isPresented: errorBinding) {
+        .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
+        .alert(s("error"), isPresented: errorBinding) {
             Button("OK", role: .cancel) { store.errorMessage = nil }
         } message: {
             Text(store.errorMessage ?? "")
@@ -38,6 +42,9 @@ struct ChatView: View {
     @State private var attachments: [ChatAttachment] = []
     @State private var showImporter = false
     @State private var isLoadingAttachment = false
+    @State private var showHistory = false
+    @AppStorage("appLanguage") private var language = "system"
+    private var s: Strings { Strings(language: language) }
     @FocusState private var inputFocused: Bool
 
     var body: some View {
@@ -50,8 +57,26 @@ struct ChatView: View {
                 inputBar
             }
             .navigationTitle("LocalAI")
+            .sheet(isPresented: $showHistory) {
+                HistoryView()
+            }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    HStack(spacing: 16) {
+                        Button {
+                            showHistory = true
+                        } label: {
+                            Image(systemName: "clock.arrow.circlepath")
+                        }
+                        Button {
+                            store.newChat()
+                        } label: {
+                            Image(systemName: "square.and.pencil")
+                        }
+                        .disabled(store.isGenerating)
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button(role: .destructive) {
                         store.clearChat()
@@ -69,7 +94,7 @@ struct ChatView: View {
             Circle()
                 .fill(store.loadedModelName == nil ? Color.orange : Color.green)
                 .frame(width: 9, height: 9)
-            Text(store.isLoadingModel ? "モデル読込中…" : store.loadedModelName ?? "モデル未読込")
+            Text(store.isLoadingModel ? s("modelLoading") : store.loadedModelName ?? s("modelNotLoaded"))
                 .font(.caption)
                 .lineLimit(1)
             Spacer()
@@ -90,7 +115,7 @@ struct ChatView: View {
                             Image(systemName: "cpu")
                                 .font(.system(size: 42))
                                 .foregroundStyle(.secondary)
-                            Text("「モデル」タブでモデルを取得して読み込むと、オフラインで会話できます。")
+                            Text(s("emptyChat"))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
@@ -159,7 +184,7 @@ struct ChatView: View {
                 .disabled(isLoadingAttachment || store.isGenerating)
                 .padding(.bottom, 6)
 
-                TextField("メッセージ", text: $input, axis: .vertical)
+                TextField(s("message"), text: $input, axis: .vertical)
                     .lineLimit(1...5)
                     .textFieldStyle(.roundedBorder)
                     .focused($inputFocused)
@@ -250,7 +275,7 @@ struct MessageBubble: View {
                 if message.text.isEmpty {
                     HStack(spacing: 8) {
                         ProgressView()
-                        Text("生成中…")
+                        Text(Strings(language: UserDefaults.standard.string(forKey: "appLanguage") ?? "system")("generating"))
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
@@ -277,10 +302,63 @@ struct MessageBubble: View {
                 Button {
                     UIPasteboard.general.string = message.text
                 } label: {
-                    Label("コピー", systemImage: "doc.on.doc")
+                    Label(Strings(language: UserDefaults.standard.string(forKey: "appLanguage") ?? "system")("copy"), systemImage: "doc.on.doc")
                 }
             }
             if message.role != "user" { Spacer(minLength: 42) }
+        }
+    }
+}
+
+
+struct HistoryView: View {
+    @EnvironmentObject private var store: ChatStore
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("appLanguage") private var language = "system"
+    private var s: Strings { Strings(language: language) }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(store.sessions) { session in
+                    Button {
+                        store.selectSession(session)
+                        dismiss()
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(session.title)
+                                    .lineLimit(1)
+                                    .foregroundStyle(.primary)
+                                Text(session.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if session.id == store.currentSessionID {
+                                Image(systemName: "checkmark")
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                        }
+                    }
+                    .swipeActions {
+                        Button(s("delete"), role: .destructive) {
+                            store.deleteSession(session)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(s("history"))
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        store.newChat()
+                        dismiss()
+                    } label: {
+                        Label(s("newChat"), systemImage: "square.and.pencil")
+                    }
+                }
+            }
         }
     }
 }
