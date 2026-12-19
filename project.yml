@@ -21,8 +21,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.skuro709.localai
-        MARKETING_VERSION: "1.4.0"
-        CURRENT_PROJECT_VERSION: "6"
+        MARKETING_VERSION: "1.4.6"
+        CURRENT_PROJECT_VERSION: "12"
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"
         GENERATE_INFOPLIST_FILE: "YES"
