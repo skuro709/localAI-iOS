@@ -1,0 +1,26 @@
+LocalAI License
+
+Copyright (c) 2026 LocalAI contributors
+All rights reserved.
+
+The "Software" includes the source code, IPA files, and accompanying
+documentation for LocalAI.
+
+You may download, build, install, and use the Software for personal use.
+You may also modify the source code for personal use.
+
+Redistribution of the Software, in whole or in part, is prohibited without
+prior permission from the copyright holder. This includes distributing,
+republishing, mirroring, or otherwise providing the source code, IPA files,
+or modified versions to any third party, whether for commercial or
+non-commercial purposes and whether free of charge or for a fee.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY
+ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+llama.cpp and each AI model are subject to their own licenses. This license
+does not restrict any rights granted under those third-party licenses.
