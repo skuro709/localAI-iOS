@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 struct ModelView: View {
     @EnvironmentObject private var store: ChatStore
-    @AppStorage("contextSize") private var contextSize = 2048
+    @AppStorage("contextSize") private var contextSize = 0
     @AppStorage("useGPU") private var useGPU = true
     @State private var customURL = ""
     @State private var showImporter = false
@@ -11,11 +11,28 @@ struct ModelView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("この端末") {
+                    LabeledContent("RAM", value: "約\(DeviceInfo.ramGB)GB")
+                    LabeledContent("おすすめモデル", value: DeviceInfo.recommendedPreset.name)
+                    LabeledContent("おすすめコンテキスト", value: "\(DeviceInfo.recommendedContext)")
+                }
+
                 Section("おすすめモデル") {
                     ForEach(Presets.models) { preset in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(preset.name)
-                                .font(.subheadline.bold())
+                            HStack {
+                                Text(preset.name)
+                                    .font(.subheadline.bold())
+                                if preset.id == DeviceInfo.recommendedPreset.id {
+                                    Text("おすすめ")
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.green)
+                                } else if DeviceInfo.ramGB < preset.minRAMGB {
+                                    Text("RAM不足の可能性")
+                                        .font(.caption.bold())
+                                        .foregroundStyle(.orange)
+                                }
+                            }
                             Text("\(formatBytes(preset.size))・\(preset.note)")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
@@ -46,7 +63,7 @@ struct ModelView: View {
                                     .buttonStyle(.bordered)
                             } else {
                                 Button("読込") {
-                                    store.load(model, contextSize: contextSize, useGPU: useGPU)
+                                    store.load(model, contextSize: contextSize == 0 ? DeviceInfo.recommendedContext : contextSize, useGPU: useGPU)
                                 }
                                 .buttonStyle(.borderedProminent)
                                 .disabled(store.isLoadingModel || store.isGenerating)
@@ -72,7 +89,7 @@ struct ModelView: View {
                     Button("ファイルから取り込む") {
                         showImporter = true
                     }
-                    Text("Windowsで使っているモデルと同じGGUFや、uncensored系GGUFも取り込めます。RAM 4GB機では1〜2B Q4が目安です。")
+                    Text("任意のGGUFモデルを取り込めます。端末のRAMに合ったモデルを選んでください。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -126,7 +143,7 @@ struct SettingsView: View {
     @AppStorage("systemPrompt") private var systemPrompt = "あなたは親切なアシスタントです。日本語で簡潔に答えてください。"
     @AppStorage("temperature") private var temperature = 0.7
     @AppStorage("maxTokens") private var maxTokens = 512
-    @AppStorage("contextSize") private var contextSize = 2048
+    @AppStorage("contextSize") private var contextSize = 0
     @AppStorage("useGPU") private var useGPU = true
 
     var body: some View {
@@ -152,12 +169,14 @@ struct SettingsView: View {
 
                 Section("モデル読込") {
                     Picker("コンテキスト", selection: $contextSize) {
+                        Text("自動（\(DeviceInfo.recommendedContext)）").tag(0)
                         Text("1024").tag(1024)
                         Text("2048").tag(2048)
                         Text("4096").tag(4096)
+                        Text("8192").tag(8192)
                     }
                     Toggle("Metal GPUを使う", isOn: $useGPU)
-                    Text("変更は次にモデルを読み込むときに反映されます。RAM 4GB機では2048が目安です。")
+                    Text("変更は次にモデルを読み込むときに反映されます。自動では端末のRAMに合わせた値を使います。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
