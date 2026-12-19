@@ -33,6 +33,59 @@ jobs:
           echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
           echo "Project: $PROJECT_FILE"
 
+      # ソースの場所をそろえる
+      - name: Normalize layout
+        run: |
+          python3 - <<'PY'
+          import os, shutil, sys
+          from pathlib import Path
+
+          root = Path.cwd()
+          project_dir = (root / os.environ["PROJECT_DIR"]).resolve()
+          target = project_dir / "LocalAI"
+          if (target / "LocalAIApp.swift").exists():
+              print(f"Source: {target}")
+              sys.exit(0)
+
+          candidates = [
+              p for p in root.rglob("LocalAIApp.swift")
+              if ".git" not in p.parts and "build" not in p.parts
+              and len(p.relative_to(root).parts) <= 5
+          ]
+          if not candidates:
+              print("LocalAIApp.swiftが見つかりません")
+              for p in sorted(root.rglob("*")):
+                  if ".git" not in p.parts and len(p.relative_to(root).parts) <= 3:
+                      print(p.relative_to(root))
+              sys.exit(1)
+
+          source = candidates[0].parent
+          target.mkdir(parents=True, exist_ok=True)
+          items = sorted(source.glob("*.swift"))
+          assets = source / "Assets.xcassets"
+          if assets.exists():
+              items.append(assets)
+          elif not (target / "Assets.xcassets").exists():
+              found = [p for p in root.rglob("Assets.xcassets") if ".git" not in p.parts]
+              if found:
+                  items.append(found[0])
+
+          inside_target = target in source.parents
+          for item in items:
+              destination = target / item.name
+              if destination.exists():
+                  shutil.rmtree(destination) if destination.is_dir() else destination.unlink()
+              if inside_target:
+                  shutil.move(str(item), str(destination))
+              elif item.is_dir():
+                  shutil.copytree(item, destination)
+              else:
+                  shutil.copy2(item, destination)
+          if inside_target and source.exists():
+              shutil.rmtree(source)
+          print(f"Source: {source} -> {target}")
+          PY
+
       - name: Install XcodeGen
         run: brew install xcodegen
 
