@@ -20,7 +20,7 @@ targets:
       - sdk: libsqlite3.tbd
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.example.localai
+        PRODUCT_BUNDLE_IDENTIFIER: com.skuro709.localai
         MARKETING_VERSION: "1.4.0"
         CURRENT_PROJECT_VERSION: "6"
         TARGETED_DEVICE_FAMILY: "1,2"
