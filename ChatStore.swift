@@ -141,7 +141,14 @@ final class ChatStore: ObservableObject {
         }
     }
 
-    func send(text: String, systemPrompt: String, temperature: Double, maxTokens: Int) {
+    func send(
+        text: String,
+        promptText: String? = nil,
+        attachmentNames: [String] = [],
+        systemPrompt: String,
+        temperature: Double,
+        maxTokens: Int
+    ) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !isGenerating else { return }
         guard loadedModelName != nil else {
@@ -149,7 +156,12 @@ final class ChatStore: ObservableObject {
             return
         }
 
-        messages.append(ChatMessage(role: "user", text: trimmed))
+        messages.append(ChatMessage(
+            role: "user",
+            text: trimmed,
+            promptText: promptText,
+            attachmentNames: attachmentNames.isEmpty ? nil : attachmentNames
+        ))
         let assistant = ChatMessage(role: "assistant", text: "")
         messages.append(assistant)
         saveChat()
@@ -159,7 +171,9 @@ final class ChatStore: ObservableObject {
         if !system.isEmpty {
             history.append(ChatMessage(role: "system", text: system))
         }
-        history.append(contentsOf: messages.dropLast())
+        history.append(contentsOf: messages.dropLast().map {
+            ChatMessage(role: $0.role, text: $0.promptText ?? $0.text)
+        })
 
         isGenerating = true
         stopFlag.reset()
