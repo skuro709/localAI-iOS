@@ -126,6 +126,9 @@ jobs:
           test -d "$APP/Frameworks/llama.framework"
           mkdir -p Payload
           cp -R "$APP" Payload/
+          if [ -d icon ]; then
+            cp icon/AppIcon*.png Payload/LocalAI.app/
+          fi
           zip -qry LocalAI-unsigned.ipa Payload
 
       - name: Upload IPA
