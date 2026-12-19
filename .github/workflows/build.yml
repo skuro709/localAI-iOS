@@ -1,0 +1,75 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  LLAMA_TAG: b13516
+  LLAMA_SHA256: eebb9a662e84db27e9e220025b17f1ac94b1743b707b13e08d0a6d58b6505ff5
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # llama.cpp取得
+      - name: Download llama.cpp
+        run: |
+          curl -L --fail -o llama-xcframework.zip \
+            "https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_TAG}/llama-${LLAMA_TAG}-xcframework.zip"
+          echo "${LLAMA_SHA256}  llama-xcframework.zip" | shasum -a 256 -c -
+          unzip -q llama-xcframework.zip
+          mkdir -p Frameworks
+          mv build-apple/llama.xcframework Frameworks/
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build
+        run: |
+          xcodebuild \
+            -project LocalAI.xcodeproj \
+            -scheme LocalAI \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      # IPA作成
+      - name: Package IPA
+        run: |
+          APP="build/Build/Products/Release-iphoneos/LocalAI.app"
+          test -d "$APP/Frameworks/llama.framework"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry LocalAI-unsigned.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalAI-unsigned-ipa
+          path: LocalAI-unsigned.ipa
+
+      # タグ時のみReleaseへ公開
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" LocalAI-unsigned.ipa \
+            --title "LocalAI $GITHUB_REF_NAME" \
+            --generate-notes \
+          || gh release upload "$GITHUB_REF_NAME" LocalAI-unsigned.ipa --clobber
