@@ -3,6 +3,8 @@ import Foundation
 @MainActor
 final class ChatStore: ObservableObject {
     @Published var messages: [ChatMessage] = []
+    @Published var sessions: [ChatSession] = []
+    @Published var currentSessionID: UUID?
     @Published var models: [LocalModel] = []
     @Published var loadedModelName: String?
     @Published var isLoadingModel = false
@@ -25,6 +27,10 @@ final class ChatStore: ObservableObject {
 
     private var chatURL: URL {
         documentsURL.appendingPathComponent("chat.json")
+    }
+
+    private var sessionsURL: URL {
+        documentsURL.appendingPathComponent("sessions.json")
     }
 
     init() {
@@ -220,15 +226,111 @@ final class ChatStore: ObservableObject {
         saveChat()
     }
 
+    func newChat() {
+        guard !isGenerating else { return }
+        saveChat()
+        let session = ChatSession(title: "新しいチャット")
+        sessions.insert(session, at: 0)
+        currentSessionID = session.id
+        messages = []
+        saveSessions()
+    }
+
+    func selectSession(_ session: ChatSession) {
+        guard !isGenerating else { return }
+        saveChat()
+        currentSessionID = session.id
+        messages = sessions.first { $0.id == session.id }?.messages ?? session.messages
+    }
+
+    func deleteSession(_ session: ChatSession) {
+        guard !isGenerating else { return }
+        sessions.removeAll { $0.id == session.id }
+        if currentSessionID == session.id {
+            if let first = sessions.first {
+                currentSessionID = first.id
+                messages = first.messages
+            } else {
+                let created = ChatSession(title: "新しいチャット")
+                sessions = [created]
+                currentSessionID = created.id
+                messages = []
+            }
+        }
+        saveSessions()
+    }
+
+    var cacheSize: Int64 {
+        var total: Int64 = 0
+        let urls = [sessionsURL, chatURL,
+                    FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0],
+                    FileManager.default.temporaryDirectory]
+        for url in urls {
+            if let enumerator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: [.fileSizeKey]) {
+                for case let file as URL in enumerator {
+                    total += Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+                }
+            } else {
+                total += Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            }
+        }
+        return total
+    }
+
+    func clearCache() {
+        guard !isGenerating else { return }
+        sessions = [ChatSession(title: "新しいチャット")]
+        currentSessionID = sessions[0].id
+        messages = []
+        try? FileManager.default.removeItem(at: chatURL)
+        let cacheURL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+        for url in (try? FileManager.default.contentsOfDirectory(at: cacheURL, includingPropertiesForKeys: nil)) ?? [] {
+            try? FileManager.default.removeItem(at: url)
+        }
+        for url in (try? FileManager.default.contentsOfDirectory(at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil)) ?? [] {
+            try? FileManager.default.removeItem(at: url)
+        }
+        saveSessions()
+    }
+
     private func loadChat() {
-        guard let data = try? Data(contentsOf: chatURL),
-              let decoded = try? JSONDecoder().decode([ChatMessage].self, from: data) else { return }
-        messages = decoded
+        if let data = try? Data(contentsOf: sessionsURL),
+           let decoded = try? JSONDecoder().decode([ChatSession].self, from: data),
+           !decoded.isEmpty {
+            sessions = decoded.sorted { $0.updatedAt > $1.updatedAt }
+            currentSessionID = sessions[0].id
+            messages = sessions[0].messages
+            return
+        }
+        var initial = ChatSession(title: "新しいチャット")
+        if let data = try? Data(contentsOf: chatURL),
+           let decoded = try? JSONDecoder().decode([ChatMessage].self, from: data) {
+            initial.messages = decoded
+            if let first = decoded.first(where: { $0.role == "user" }) {
+                initial.title = String(first.text.prefix(40))
+            }
+        }
+        sessions = [initial]
+        currentSessionID = initial.id
+        messages = initial.messages
+        saveSessions()
     }
 
     private func saveChat() {
-        guard let data = try? JSONEncoder().encode(messages) else { return }
-        try? data.write(to: chatURL, options: .atomic)
+        guard let id = currentSessionID,
+              let index = sessions.firstIndex(where: { $0.id == id }) else { return }
+        sessions[index].messages = messages
+        sessions[index].updatedAt = Date()
+        if let first = messages.first(where: { $0.role == "user" }) {
+            sessions[index].title = String(first.text.prefix(40))
+        }
+        sessions.sort { $0.updatedAt > $1.updatedAt }
+        saveSessions()
+    }
+
+    private func saveSessions() {
+        guard let data = try? JSONEncoder().encode(sessions) else { return }
+        try? data.write(to: sessionsURL, options: .atomic)
     }
 }
 
