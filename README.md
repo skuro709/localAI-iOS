@@ -1,13 +1,13 @@
 # LocalAI
 
-iPhone上でAIモデルを実行する、オフライン対応のローカルAIチャットアプリです。
+iOS上でAIモデルを実行する、オフライン対応のローカルAIチャットアプリです。
 モデルを一度ダウンロードすれば、会話の生成にインターネット接続やAPI料金は必要ありません。
 
 ## ダウンロード
 
 **[Releasesページから最新版をダウンロード](../../releases)**
 
-Releasesで配布しているIPAは未署名です。ESignなどで自分の証明書を使って署名してからインストールしてください。
+Releasesで配布しているIPAは未署名です。証明書を使って署名してからインストールしてください。
 詳しい手順は[インストール・使い方](LocalAI/INSTALL.md)を参照してください。
 
 ## 特徴
@@ -29,7 +29,7 @@ Releasesで配布しているIPAは未署名です。ESignなどで自分の証�
 ## 使い方
 
 1. [Releasesページ](../../releases)から `LocalAI-unsigned.ipa` をダウンロードします。
-2. ESignなどで署名してインストールします。
+2. 署名してインストールします。
 3. アプリの「モデル」タブでモデルをダウンロードします。
 4. 「端末内のモデル」で「読込」を押します。
 5. 「チャット」タブでメッセージを送ります。
@@ -46,20 +46,6 @@ Releasesで配布しているIPAは未署名です。ESignなどで自分の証�
 - 応答が長すぎる場合: 最大トークン数を下げる
 - 回答が安定しない場合: Temperatureを0.3〜0.7にする
 
-## GitHub Actionsでビルドする
-
-Actionsは手動実行のみです。ファイルを更新しただけでは自動実行されません。
-
-1. リポジトリの「Actions」タブを開きます。
-2. 「Build iOS IPA」を選び、「Run workflow」を実行します。
-3. 完了後、Artifactsから `LocalAI-unsigned-ipa` をダウンロードします。
-
-手動実行時にReleaseタグへ `v1.0.0` のように入力すると、ビルドしたIPAが[Releasesページ](../../releases)へ公開されます。
-空欄のまま実行した場合は、Artifactsへの保存だけを行います。
-
-`project.yml` がリポジトリ直下でも、フォルダ内でもビルドできます。`.github` フォルダはリポジトリ直下に置いてください。
-公開リポジトリではGitHub ActionsのmacOSランナーを無料枠で使えます。非公開リポジトリでは無料枠の消費が速いため、ビルド回数に注意してください。
-
 ## 構成
 
 - `LocalAI/` : SwiftUIアプリ本体
@@ -67,12 +53,8 @@ Actionsは手動実行のみです。ファイルを更新しただけでは自�
 - `.github/workflows/build.yml` : IPAビルドとRelease公開
 - `INSTALL.md` : インストール・使い方
 
-llama.cppのXCFrameworkはリポジトリへ含めず、GitHub Actionsで固定バージョンを取得し、SHA-256を検証してから使います。
-バージョンを更新する場合は、`.github/workflows/build.yml` の `LLAMA_TAG` と `LLAMA_SHA256` をセットで変更してください。C APIが変わる場合があるため、`LocalAI/LlamaEngine.swift` の確認も必要です。
-
 ## 注意
 
-- Bundle IDは `com.example.localai` です。公開・配布する場合は `project.yml` で自分のIDへ変更してください。
 - モデルにはそれぞれライセンスがあります。ダウンロード・再配布前に各モデルの条件を確認してください。
 - このリポジトリにはモデルファイルを含めていません。
 - App Store配布にはApple Developer Programと正式な署名が必要です。
