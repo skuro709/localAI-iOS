@@ -285,7 +285,7 @@ final class ChatStore: ObservableObject {
 
     func cacheSize(of kind: CacheKind) -> Int64 {
         switch kind {
-        case .chatHistory: return size(of: sessionsURL) + size(of: chatURL)
+        case .chatHistory: return sessions.isEmpty ? 0 : size(of: sessionsURL) + size(of: chatURL)
         case .appCache: return size(of: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0])
         case .temporary: return size(of: FileManager.default.temporaryDirectory)
         }
@@ -297,13 +297,17 @@ final class ChatStore: ObservableObject {
 
     func clearCache(_ kind: CacheKind) {
         guard !isGenerating else { return }
+        if kind != .chatHistory, downloadingName != nil {
+            errorMessage = "モデルをダウンロード中はこのキャッシュを削除できません"
+            return
+        }
         switch kind {
         case .chatHistory:
             sessions = []
             currentSessionID = nil
             messages = []
             try? FileManager.default.removeItem(at: chatURL)
-            saveSessions()
+            try? FileManager.default.removeItem(at: sessionsURL)
         case .appCache:
             clearContents(of: FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0])
         case .temporary:
@@ -328,6 +332,7 @@ final class ChatStore: ObservableObject {
             currentSessionID = sessions.first?.id
             messages = sessions.first?.messages ?? []
             saveSessions()
+            try? FileManager.default.removeItem(at: chatURL)
             return
         }
         if let data = try? Data(contentsOf: chatURL),
@@ -346,6 +351,7 @@ final class ChatStore: ObservableObject {
             messages = []
         }
         saveSessions()
+        try? FileManager.default.removeItem(at: chatURL)
     }
 
     private func saveChat() {
