@@ -349,19 +349,17 @@ extension AttachmentLoader {
 
     private static func binaryKind(_ data: Data) -> String {
         let head = [UInt8](data.prefix(4))
-        switch head {
-        case [0xCF, 0xFA, 0xED, 0xFE], [0xFE, 0xED, 0xFA, 0xCF],
-             [0xCA, 0xFE, 0xBA, 0xBE], [0xBE, 0xBA, 0xFE, 0xCA]:
+        if [[0xCF, 0xFA, 0xED, 0xFE], [0xFE, 0xED, 0xFA, 0xCF],
+            [0xCA, 0xFE, 0xBA, 0xBE], [0xBE, 0xBA, 0xFE, 0xCA]].contains(head) {
             return "Mach-O（dylib・実行ファイルなど）"
-        case [0x7F, 0x45, 0x4C, 0x46]: return "ELF"
-        case [0x4D, 0x5A, _, _]: return "PE（Windows実行ファイル・DLLなど）"
-        case [0x1F, 0x8B, _, _]: return "gzip"
-        case [0x37, 0x7A, 0xBC, 0xAF]: return "7z"
-        case [0x52, 0x61, 0x72, 0x21]: return "RAR"
-        default:
-            if data.starts(with: Array("SQLite format 3".utf8)) { return "SQLite" }
-            return "不明なバイナリ"
         }
+        if head == [0x7F, 0x45, 0x4C, 0x46] { return "ELF" }
+        if head.starts(with: [0x4D, 0x5A]) { return "PE（Windows実行ファイル・DLLなど）" }
+        if head.starts(with: [0x1F, 0x8B]) { return "gzip" }
+        if head == [0x37, 0x7A, 0xBC, 0xAF] { return "7z" }
+        if head == [0x52, 0x61, 0x72, 0x21] { return "RAR" }
+        if data.starts(with: Array("SQLite format 3".utf8)) { return "SQLite" }
+        return "不明なバイナリ"
     }
 
     private static func extractStrings(_ data: Data) -> [String] {
