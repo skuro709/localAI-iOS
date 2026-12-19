@@ -10,9 +10,10 @@ struct SettingsView: View {
     @AppStorage("useGPU") private var useGPU = true
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("appLanguage") private var language = "system"
-    @AppStorage("repositoryURL") private var repositoryURL = "https://github.com/skuro709/local-AI/releases"
+    @AppStorage("repositoryURL") private var repositoryURL = "https://github.com/skuro709/local-ai"
     @State private var showClearCache = false
-    @State private var cacheSize: Int64 = 0
+    @State private var cacheSizes: [ChatStore.CacheKind: Int64] = [:]
+    @State private var pendingCacheKind: ChatStore.CacheKind?
     @State private var iconName = UIApplication.shared.alternateIconName ?? "default"
 
     private var s: Strings { Strings(language: language) }
@@ -101,8 +102,17 @@ struct SettingsView: View {
                 }
 
                 Section(s("cache")) {
-                    LabeledContent(s("cache"), value: formatBytes(cacheSize))
-                    Button(s("clearCache"), role: .destructive) {
+                    ForEach(ChatStore.CacheKind.allCases) { kind in
+                        HStack {
+                            LabeledContent(cacheLabel(kind), value: formatBytes(cacheSizes[kind] ?? 0))
+                            Button(s("delete"), role: .destructive) {
+                                pendingCacheKind = kind
+                            }
+                            .disabled((cacheSizes[kind] ?? 0) == 0)
+                        }
+                    }
+                    LabeledContent(s("total"), value: formatBytes(cacheSizes.values.reduce(0, +)))
+                    Button(s("clearAllCache"), role: .destructive) {
                         showClearCache = true
                     }
                     HStack(alignment: .top) {
@@ -164,16 +174,46 @@ struct SettingsView: View {
                 }
             }
             .navigationTitle(s("settings"))
-            .onAppear { cacheSize = store.cacheSize }
-            .confirmationDialog(s("clearCache"), isPresented: $showClearCache, titleVisibility: .visible) {
+            .onAppear { refreshCacheSizes() }
+            .confirmationDialog(s("clearAllCache"), isPresented: $showClearCache, titleVisibility: .visible) {
                 Button(s("delete"), role: .destructive) {
                     store.clearCache()
-                    cacheSize = store.cacheSize
+                    refreshCacheSizes()
                 }
                 Button(s("cancel"), role: .cancel) {}
             } message: {
                 Text(s("cacheNote"))
             }
+            .confirmationDialog(
+                pendingCacheKind.map(cacheLabel) ?? "",
+                isPresented: Binding(
+                    get: { pendingCacheKind != nil },
+                    set: { if !$0 { pendingCacheKind = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button(s("delete"), role: .destructive) {
+                    if let kind = pendingCacheKind { store.clearCache(kind) }
+                    pendingCacheKind = nil
+                    refreshCacheSizes()
+                }
+                Button(s("cancel"), role: .cancel) { pendingCacheKind = nil }
+            }
         }
+    }
+}
+
+
+extension SettingsView {
+    func cacheLabel(_ kind: ChatStore.CacheKind) -> String {
+        switch kind {
+        case .chatHistory: return s("chatHistoryCache")
+        case .appCache: return s("appCache")
+        case .temporary: return s("temporaryCache")
+        }
+    }
+
+    func refreshCacheSizes() {
+        cacheSizes = Dictionary(uniqueKeysWithValues: ChatStore.CacheKind.allCases.map { ($0, store.cacheSize(of: $0)) })
     }
 }
